@@ -1,0 +1,9 @@
+# yt-dlp: downloads video + pulls YouTube's own captions when available, no API key.
+#   Minimum-version pin, not exact -- yt-dlp ships frequent releases to keep up with
+#   YouTube's own anti-bot changes, so an exact pin would go stale and start failing
+#   downloads faster than staying unpinned would.
+# faster-whisper: fallback transcription when no captions exist (e.g. Zoom/Loom recordings) --
+#   a standalone copy so this skill stays independently runnable, not tied to another
+#   project's venv/install path.
+yt-dlp>=2026.8.19
+faster-whisper>=1.2.1
