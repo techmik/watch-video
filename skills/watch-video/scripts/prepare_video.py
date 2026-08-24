@@ -173,7 +173,7 @@ def extract_frames(video_path: Path, workdir: Path, max_frames: int, scene_thres
     frames_dir.mkdir(exist_ok=True)
     _run_checked([
         "ffmpeg", "-y", "-i", str(video_path),
-        "-vf", f"select='gt(scene,{scene_threshold})'", "-fps_mode", "vfr",
+        "-vf", f"select='gt(scene,{scene_threshold})',format=yuvj420p", "-fps_mode", "vfr",
         "-frame_pts", "true", "-q:v", "3",
         str(frames_dir / "frame_%05d.jpg"),
     ], "ffmpeg scene-change frame extraction failed")
