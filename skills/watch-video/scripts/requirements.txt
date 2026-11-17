@@ -7,3 +7,8 @@
 #   project's venv/install path.
 yt-dlp>=2026.8.19
 faster-whisper>=1.2.1
+# NVIDIA CUDA runtime so Whisper can use an NVIDIA GPU on Windows. prepare_video.py
+#   falls back to the CPU when there's no usable GPU, so these are harmless without one.
+nvidia-cublas-cu12; sys_platform == "win32"
+nvidia-cudnn-cu12; sys_platform == "win32"
+nvidia-cuda-runtime-cu12; sys_platform == "win32"

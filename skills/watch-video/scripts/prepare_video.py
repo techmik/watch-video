@@ -114,7 +114,23 @@ def _vtt_to_timestamped_text(vtt_path: Path) -> str:
     Only genuinely new text in a cue is emitted, prefixed with that cue's
     start time."""
     raw = vtt_path.read_text(encoding="utf-8", errors="replace").splitlines()
-    seen: set[str] = set()
+    # Collapse a repeat ONLY when it appears in the immediately preceding cue and
+    # that cue started within OVERLAP_MAX_GAP seconds -- that is precisely the
+    # shape of YouTube's karaoke-scroll overlap, where consecutive cues a second
+    # or two apart restate part of the previous line.
+    #
+    # The original used one `seen` set spanning the whole file, so any line
+    # repeated anywhere later was silently dropped: an instructor saying "let's
+    # run the tests" at 0:01, 1:40 and 2:55 collapsed to a single entry and the
+    # later timestamps vanished from a transcript whose entire value is citing
+    # exact moments. A first fix using a fixed 3-line window was ALSO wrong --
+    # the window is consumed by unique lines, not elapsed time, so with only two
+    # distinct lines seen the first never aged out. Time-gated adjacency is what
+    # actually distinguishes the two cases. Fixed 2026-09-03.
+    OVERLAP_MAX_GAP = 10.0
+    prev_lines: set[str] = set()
+    prev_cue_start: float | None = None
+    cur_lines: list[str] = []
     out: list[str] = []
     cue_start: float | None = None
     for line in raw:
@@ -123,6 +139,12 @@ def _vtt_to_timestamped_text(vtt_path: Path) -> str:
             continue
         m = _VTT_CUE_TIME_RE.match(line)
         if m:
+            # Roll the current cue's lines into "previous" before starting the
+            # next one, so adjacency is measured per cue rather than per line.
+            if cur_lines or cue_start is not None:
+                prev_lines = set(cur_lines)
+                prev_cue_start = cue_start
+                cur_lines = []
             cue_start = (
                 int(m["h"]) * 3600 + int(m["m"]) * 60 + int(m["s"])
                 + int(m["ms"].ljust(3, "0")) / 1000
@@ -133,9 +155,19 @@ def _vtt_to_timestamped_text(vtt_path: Path) -> str:
         if re.match(r"^(Kind|Language|Style|Region):", line):  # VTT header metadata
             continue
         text = re.sub(r"<[^>]+>", "", line).strip()  # inline karaoke timing tags
-        if not text or text in seen:
+        if not text:
             continue
-        seen.add(text)
+        if text in cur_lines:
+            continue  # same line twice inside one cue -- always noise
+        adjacent_overlap = (
+            text in prev_lines
+            and cue_start is not None
+            and prev_cue_start is not None
+            and (cue_start - prev_cue_start) <= OVERLAP_MAX_GAP
+        )
+        if adjacent_overlap:
+            continue
+        cur_lines.append(text)
         ts = _fmt_ts(cue_start) if cue_start is not None else "0:00"
         out.append(f"[{ts}] {text}")
     return "\n".join(out)
@@ -235,6 +267,46 @@ def extract_audio(video_path: Path, workdir: Path) -> Path:
     return audio_path
 
 
+def _add_nvidia_dll_dirs() -> None:
+    """The pip nvidia-cublas/cudnn/cuda-runtime wheels put their DLLs under
+    site-packages/nvidia/<pkg>/bin, which Windows doesn't search. CTranslate2
+    falls back to the PATH env var, so prepend them there."""
+    if sys.platform != "win32":
+        return
+    import importlib.util
+    import os
+    dirs = []
+    for pkg in ("cublas", "cudnn", "cuda_runtime"):
+        try:
+            spec = importlib.util.find_spec(f"nvidia.{pkg}")
+        except ModuleNotFoundError:
+            return
+        if spec and spec.submodule_search_locations:
+            bin_dir = os.path.join(spec.submodule_search_locations[0], "bin")
+            if os.path.isdir(bin_dir):
+                dirs.append(bin_dir)
+    if dirs:
+        os.environ["PATH"] = os.pathsep.join(dirs) + os.pathsep + os.environ["PATH"]
+
+
+def _load_whisper(WhisperModel):
+    """GPU first (float16), CPU int8 if CUDA can't actually run. A CUDA model
+    constructs fine without its DLLs and only fails at first inference, so a
+    short silent clip proves the device before the real transcript."""
+    _add_nvidia_dll_dirs()
+    try:
+        import numpy as np
+        model = WhisperModel(WHISPER_MODEL_SIZE, device="cuda", compute_type="float16")
+        segments, _ = model.transcribe(np.zeros(1600, dtype=np.float32))
+        list(segments)
+        print("Whisper: running on the GPU (CUDA).", file=sys.stderr)
+        return model
+    except Exception as exc:
+        print(f"Whisper: GPU unavailable ({type(exc).__name__}: {exc}); using the CPU.",
+              file=sys.stderr)
+        return WhisperModel(WHISPER_MODEL_SIZE, device="cpu", compute_type="int8")
+
+
 def transcribe_with_whisper(audio_path: Path) -> str:
     try:
         from faster_whisper import WhisperModel
@@ -243,7 +315,7 @@ def transcribe_with_whisper(audio_path: Path) -> str:
             "faster-whisper isn't installed. Run: pip install -r "
             f"{Path(__file__).resolve().parent / 'requirements.txt'}"
         ) from exc
-    model = WhisperModel(WHISPER_MODEL_SIZE, device="cpu", compute_type="int8")
+    model = _load_whisper(WhisperModel)
     segments, _ = model.transcribe(str(audio_path))
     lines = []
     for seg in segments:

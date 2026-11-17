@@ -1,0 +1,15 @@
+{
+  "name": "watch-video",
+  "description": "watch-video: analyze what a video shows, not just what it says.",
+  "owner": {
+    "name": "techmik",
+    "email": "599635+techmik@users.noreply.github.com"
+  },
+  "plugins": [
+    {
+      "name": "watch-video",
+      "source": "./",
+      "description": "Analyzes a video's on-screen content (code, diagrams, slides, UI) alongside its transcript."
+    }
+  ]
+}

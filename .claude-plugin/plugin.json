@@ -1,10 +1,14 @@
 {
   "name": "watch-video",
-  "version": "0.2.0",
-  "description": "Analyzes a video's actual visual content, not just its transcript, for YouTube videos, Zoom/Loom recordings, or any local video file -- extracts key frames via scene-change detection and reads them alongside the transcript to catch what a transcript-only summary would miss.",
+  "version": "0.3.0",
+  "description": "Analyzes a video's actual visual content, not just its transcript, for YouTube videos, Zoom/Loom recordings, or any local video file: an optional Gemini fast path for public YouTube, or scene-change key frames read alongside the transcript.",
   "author": {
-    "name": "Mike Simon & Claude",
-    "email": "techmik67@gmail.com"
+    "name": "techmik & Claude",
+    "email": "599635+techmik@users.noreply.github.com",
+    "url": "https://github.com/techmik"
   },
-  "license": "MIT"
+  "homepage": "https://github.com/techmik/watch-video",
+  "repository": "https://github.com/techmik/watch-video",
+  "license": "MIT",
+  "keywords": ["video", "youtube", "transcript", "frames", "gemini"]
 }
