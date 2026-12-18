@@ -1,6 +1,6 @@
 {
   "name": "watch-video",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Analyzes a video's actual visual content, not just its transcript, for YouTube videos, Zoom/Loom recordings, or any local video file: an optional Gemini fast path for public YouTube, or scene-change key frames read alongside the transcript.",
   "author": {
     "name": "techmik & Claude",

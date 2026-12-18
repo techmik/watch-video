@@ -50,6 +50,7 @@ A transcript alone misses everything a video *shows*: code typed on screen, a di
    - **Dates:** check every on-screen or stated date against `metadata.upload_date`. A date that can't be right for the upload date gets corrected with the reason, or flagged.
    - **Title:** use `metadata.title`, never the `TITLE:` line.
    - **Load-bearing claims** (versions, prices, release status, anything the user might act on): check against the primary source before repeating; if you can't, mark it "(video claim, unverified)".
+   - **Small on-screen text is unchecked by default:** every number, price, version string, filename, URL, email address, handle and count that Gemini's draft reads off the screen (or whose source isn't clearly spoken) is marked "(unchecked)" in the report. A frame showing the value removes "(unchecked)", but it doesn't make the claim true: a load-bearing one still follows the bullet above. Write the report first with the markers in place, then offer to check chosen values: step 3's frame path with `--start`/`--end` around the timestamp, then look for the value in the sampled frames; if it isn't there or isn't legible, it stays "(unchecked)". Ask before downloading, and offer to delete the workdir afterwards as in step 7. Gemini's agentic mode often misreads small text with plausible-looking values (a wrong digit in a price, a near-miss filename).
    - **Coverage:** if `metadata.duration` is long and the Key concepts cluster in one part, say the draft may have skipped segments, or switch to the frame path for that section.
    - If `metadata` has an `error`, run `yt-dlp --print "%(title)s|%(channel)s|%(upload_date)s" --skip-download "<url>"` yourself before saving.
 
@@ -64,7 +65,7 @@ A transcript alone misses everything a video *shows*: code typed on screen, a di
 - **Use a paid (billing-enabled) API key.** Under Google's terms, content sent on the unpaid tier may be used to improve Google's products and read by human reviewers; on the paid tier it isn't used for that. The unpaid tier also caps YouTube input at 8 hours a day.
 - Public YouTube URLs only (`youtube.com/watch`, `/live/`, `/shorts/`, `youtu.be/`). Private/unlisted videos are not supported by the API.
 - Optional usage log: set `WATCH_VIDEO_CALL_LOG` to a file path and each call appends one line of token counts there. Off by default.
-- Its weak spot is visual precision: it may under-report on-screen content. Step 2 says when to escalate.
+- Its weak spot is visual precision: it under-reports and misreads small on-screen text (numbers, filenames, versions), so step 5 marks those "(unchecked)" until a frame confirms them. Step 2 says when to escalate.
 
 ### Frame path (`prepare_video.py`)
 - Scene-change detection, not fixed-interval: a static slide held 5 minutes yields one frame, a fast-cut demo yields several. Frame cap scales with duration (50 / 80 / 120); over the cap keeps an evenly-spaced subset, not the first N; under 3 detected frames grabs a sparse uniform set so there's always something to look at.
